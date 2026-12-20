@@ -1,3 +1,4 @@
+
 import { meetingResultSchema, type MeetingResult } from './schemas.js';
 
 const SYSTEM_PROMPT = `Ты — аккуратный ассистент, который превращает расшифровки рабочих встреч в точные итоги.
@@ -63,35 +64,45 @@ async function readProviderError(response: Response): Promise<never> {
   throw new ProviderError(message, response.status);
 }
 
-async function callGemini(transcript: string): Promise<string> {
-  const apiKey = process.env.GEMINI_API_KEY;
+async function callYandexGPT(transcript: string): Promise<string> {
+  const apiKey = process.env.YANDEX_API_KEY;
+  const folderId = process.env.YANDEX_FOLDER_ID;
+
   if (!apiKey) {
-    throw new Error('Не настроен GEMINI_API_KEY.');
+    throw new Error('Не настроен YANDEX_API_KEY.');
   }
 
-  const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+  if (!folderId) {
+    throw new Error('Не настроен YANDEX_FOLDER_ID.');
+  }
+
+  const model = process.env.YANDEX_MODEL || 'yandexgpt-5.1';
 
   const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+    'https://ai.api.cloud.yandex.net/v1/chat/completions',
     {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
+        'Authorization': `Api-Key ${apiKey}`,
+        'OpenAI-Project': folderId,
       },
       body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: SYSTEM_PROMPT }],
-        },
-        contents: [{
-          role: 'user',
-          parts: [{
-            text: `Проанализируй эту расшифровку:\n\n<transcript>\n${transcript}\n</transcript>`,
-          }],
-        }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.2,
+        model: `gpt://${folderId}/${model}`,
+        messages: [
+          {
+            role: 'system',
+            content: SYSTEM_PROMPT,
+          },
+          {
+            role: 'user',
+            content: `Проанализируй эту расшифровку:\n\n<transcript>\n${transcript}\n</transcript>`,
+          },
+        ],
+        temperature: 0.2,
+        max_tokens: 4000,
+        response_format: {
+          type: 'json_object',
         },
       }),
       signal: AbortSignal.timeout(60_000),
@@ -103,19 +114,17 @@ async function callGemini(transcript: string): Promise<string> {
   }
 
   const data = await response.json() as {
-    candidates?: Array<{
-      content?: {
-        parts?: Array<{ text?: string }>;
+    choices?: Array<{
+      message?: {
+        content?: string | null;
       };
     }>;
   };
 
-  const content = data.candidates?.[0]?.content?.parts
-    ?.map((part) => part.text || '')
-    .join('');
+  const content = data.choices?.[0]?.message?.content;
 
   if (!content) {
-    throw new Error('Gemini не вернул результат.');
+    throw new Error('YandexGPT не вернул результат.');
   }
 
   return content;
@@ -124,7 +133,7 @@ async function callGemini(transcript: string): Promise<string> {
 export async function summarizeMeeting(
   transcript: string,
 ): Promise<MeetingResult> {
-  const content = await callGemini(transcript);
+  const content = await callYandexGPT(transcript);
 
   const parsed = extractJson(content);
   const validation = meetingResultSchema.safeParse(parsed);

@@ -1,9 +1,8 @@
-
 # Briefly — итоги встреч за несколько секунд
 
 Briefly — Full-Stack приложение для автоматического анализа расшифровок рабочих встреч. Пользователь вставляет текст встречи и получает краткое резюме, список задач, ответственных и сроки выполнения.
 
-Для анализа используется Google Gemini API. Интерфейс приложения полностью русскоязычный.
+Для анализа используется **YandexGPT API**. Интерфейс приложения полностью русскоязычный.
 
 ## Возможности
 
@@ -35,17 +34,16 @@ Briefly — Full-Stack приложение для автоматическог�
 - Express
 - TypeScript
 - Zod
-- Google Gemini API
+- YandexGPT API
 
 ## Требования
 
 - Node.js 20 или новее.
 - npm.
-- API-ключ Google Gemini.
+- API-ключ YandexGPT.
+- Идентификатор каталога Yandex Cloud (Folder ID).
 
-Получить API-ключ можно в Google AI Studio:
-
-https://aistudio.google.com/apikey
+Для работы с API используется [Yandex AI Studio](https://aistudio.yandex.ru/).
 
 ## Локальный запуск
 
@@ -62,12 +60,13 @@ https://aistudio.google.com/apikey
 4. Укажите настройки:
 
    ```env
-   GEMINI_API_KEY=your_gemini_api_key
-   GEMINI_MODEL=gemini-3.5-flash-lite
+   YANDEX_API_KEY=your_yandex_api_key
+   YANDEX_FOLDER_ID=your_yandex_folder_id
+   YANDEX_MODEL=yandexgpt-5.1
    PORT=3001
    ```
 
-   Вместо `your_gemini_api_key` укажите собственный API-ключ.
+   Вместо `your_yandex_api_key` укажите собственный API-ключ, а вместо `your_yandex_folder_id` — идентификатор каталога Yandex Cloud.
 
 5. Запустите приложение:
 
@@ -117,8 +116,9 @@ npm start
 
 | Переменная | Назначение |
 |---|---|
-| `GEMINI_API_KEY` | Секретный API-ключ Google Gemini |
-| `GEMINI_MODEL` | Используемая модель Gemini |
+| `YANDEX_API_KEY` | Секретный API-ключ YandexGPT |
+| `YANDEX_FOLDER_ID` | Идентификатор каталога Yandex Cloud |
+| `YANDEX_MODEL` | Используемая модель, по умолчанию `yandexgpt-5.1` |
 | `PORT` | Порт backend, по умолчанию 3001 |
 | `CORS_ORIGIN` | Необязательный список разрешённых frontend origin через запятую |
 
@@ -193,7 +193,7 @@ Frontend отвечает за:
 Backend предоставляет REST API и отвечает за:
 - проверку входных данных через Zod;
 - обработку HTTP-запросов;
-- взаимодействие с Google Gemini API;
+- взаимодействие с YandexGPT API;
 - проверку ответа языковой модели;
 - обработку ошибок внешнего API;
 - передачу структурированного результата frontend.
@@ -203,8 +203,8 @@ Backend предоставляет REST API и отвечает за:
 1. Пользователь вводит расшифровку встречи.
 2. Frontend отправляет текст на `POST /api/summarize`.
 3. Backend проверяет входные данные.
-4. Backend отправляет запрос в Gemini с системной инструкцией.
-5. Gemini формирует резюме и список задач в JSON.
+4. Backend отправляет запрос в YandexGPT с системной инструкцией.
+5. YandexGPT формирует резюме и список задач в JSON.
 6. Backend проверяет структуру ответа через Zod.
 7. Проверенный результат возвращается frontend.
 8. Интерфейс отображает итог встречи.
@@ -245,32 +245,29 @@ npm test
 
 ## Развёртывание
 
-### Backend — Render
+### Layero
 
-В репозитории предусмотрена конфигурация `server/render.yaml`.
+Для публикации приложения используется Layero с подключённым GitHub-репозиторием.
 
-Для развёртывания необходимо:
-1. Создать Web Service на Render.
-2. Использовать папку `server` как Root Directory.
-3. Настроить Build Command: `npm install && npm run build`.
-4. Настроить Start Command: `npm start`.
-5. Добавить переменную `GEMINI_API_KEY`.
-6. При необходимости настроить `CORS_ORIGIN`.
-7. Проверить endpoint `/api/health`.
+Для работы backend необходимо настроить переменные окружения:
 
-### Frontend — Vercel
+- `YANDEX_API_KEY`
+- `YANDEX_FOLDER_ID`
+- `YANDEX_MODEL` (при необходимости)
+- `PORT` (если платформа требует ручной настройки)
+- `CORS_ORIGIN` (если используется отдельный frontend origin)
 
-В корне проекта предусмотрен `vercel.json`.
+Секретные значения необходимо добавлять непосредственно в настройках окружения платформы. Не размещайте API-ключ в исходном коде или репозитории.
 
-Для развёртывания необходимо:
-1. Импортировать репозиторий в Vercel.
-2. Оставить корневую папку проекта в качестве Root Directory.
-3. Использовать Build Command: `npm run build`.
-4. Указать Output Directory: `dist`.
-5. Настроить `VITE_API_URL`, если frontend использует отдельный адрес backend.
-6. Убедиться, что backend разрешает запросы с опубликованного frontend.
+После отправки изменений в основную ветку GitHub необходимо убедиться, что Layero выполнил новую сборку и запуск приложения.
 
-Фактические адреса опубликованного приложения появятся после самостоятельного развёртывания.
+Проверка доступности backend:
+
+```text
+/api/health
+```
+
+Проверка основного сценария выполняется через опубликованный интерфейс приложения.
 
 ## Ограничения
 

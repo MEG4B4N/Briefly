@@ -1,3 +1,4 @@
+
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
@@ -42,47 +43,51 @@ app.post('/api/summarize', async (req, res) => {
     const result = await summarizeMeeting(transcript);
     return res.json(result);
   } catch (error) {
-    console.error('[summarize:gemini]', error);
+    console.error('[summarize:yandex]', error);
 
-    if (error instanceof Error && error.message.includes('GEMINI_API_KEY')) {
+    if (
+      error instanceof Error &&
+      (error.message.includes('YANDEX_API_KEY') ||
+        error.message.includes('YANDEX_FOLDER_ID'))
+    ) {
       return res.status(503).json({
-        error: 'Не настроен API-ключ Gemini. Проверьте настройки сервера.',
+        error: 'Не настроены параметры доступа к YandexGPT. Проверьте настройки сервера.',
       });
     }
 
     if (error instanceof ProviderError) {
       if (error.status === 401 || error.status === 403) {
         return res.status(503).json({
-          error: 'Не удалось авторизоваться в Gemini. Проверьте API-ключ и доступ.',
+          error: 'Не удалось авторизоваться в YandexGPT. Проверьте API-ключ и права доступа.',
         });
       }
 
       if (error.status === 429) {
         return res.status(429).json({
-          error: 'У Gemini временно недоступен запрос или исчерпан лимит. Попробуйте позже.',
+          error: 'У YandexGPT временно недоступны запросы или исчерпан лимит. Попробуйте позже.',
         });
       }
 
       if (error.status === 404) {
         return res.status(502).json({
-          error: 'Модель Gemini не найдена или недоступна. Проверьте GEMINI_MODEL.',
+          error: 'Модель YandexGPT не найдена или недоступна. Проверьте настройки модели.',
         });
       }
 
       if (error.status >= 500) {
         return res.status(502).json({
-          error: 'Gemini временно недоступен. Попробуйте ещё раз.',
+          error: 'YandexGPT временно недоступен. Попробуйте ещё раз.',
         });
       }
 
       return res.status(502).json({
-        error: 'Не удалось обработать встречу через Gemini. Проверьте настройки и попробуйте ещё раз.',
+        error: 'Не удалось обработать встречу через YandexGPT. Проверьте настройки и попробуйте ещё раз.',
       });
     }
 
     if (error instanceof Error && error.name === 'TimeoutError') {
       return res.status(504).json({
-        error: 'Gemini не ответил вовремя. Попробуйте ещё раз.',
+        error: 'YandexGPT не ответил вовремя. Попробуйте ещё раз.',
       });
     }
 
